@@ -1,0 +1,422 @@
+{
+  "entities": {
+    "Patient": {
+      "title": "Patient",
+      "description": "Patient hospitalisé ou suivi par l'établissement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "matricule": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "birthDate": { "type": "string", "format": "date" },
+        "gender": { "type": "string", "enum": ["M", "F", "Autre"] },
+        "phone": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "address": { "type": "string" },
+        "bloodType": { "type": "string" },
+        "allergies": { "type": "array", "items": { "type": "string" } },
+        "medicalHistory": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["firstName", "lastName", "birthDate"]
+    },
+    "Appointment": {
+      "title": "Rendez-vous",
+      "description": "Consultation médicale programmée.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string" },
+        "status": { "type": "string", "enum": ["Planifié", "Terminé", "Annulé"] },
+        "reason": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "date", "time"]
+    },
+    "Invoice": {
+      "title": "Facture",
+      "description": "Document de facturation pour les soins prodigués.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "status": { "type": "string", "enum": ["Payé", "En attente", "En retard"] },
+        "items": { "type": "array", "items": { "type": "object", "properties": { "description": { "type": "string" }, "price": { "type": "number" } } } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "amount", "date", "status"]
+    },
+    "Medication": {
+      "title": "Médicament",
+      "description": "Article de la pharmacie.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "price": { "type": "number" },
+        "unit": { "type": "string" },
+        "category": { "type": "string" },
+        "expiryDate": { "type": "string", "format": "date" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "stock", "minStock", "price"]
+    },
+    "Prescription": {
+      "title": "Ordonnance",
+      "description": "Prescription médicale pour un patient.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "items": { 
+          "type": "array", 
+          "items": { 
+            "type": "object", 
+            "properties": { 
+              "medicationId": { "type": "string" }, 
+              "medicationName": { "type": "string" }, 
+              "dosage": { "type": "string" }, 
+              "duration": { "type": "string" } 
+            } 
+          } 
+        },
+        "status": { "type": "string", "enum": ["Active", "Délivrée", "Annulée"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "date", "items", "status"]
+    },
+    "LabAnalysis": {
+      "title": "Analyse de Laboratoire",
+      "description": "Analyse médicale demandée ou réalisée.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "testType": { "type": "string" },
+        "status": { "type": "string", "enum": ["À faire", "En cours", "Terminé", "Annulé"] },
+        "result": { "type": "string" },
+        "laboratinName": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "testType", "status"]
+    },
+    "Room": {
+      "title": "Chambre",
+      "description": "Unité de logement pour patients.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "type": { "type": "string", "enum": ["Standard", "Double", "Soins Intensifs"] },
+        "floor": { "type": "string" },
+        "status": { "type": "string", "enum": ["Disponible", "Occupée", "Maintenance"] }
+      },
+      "required": ["roomNumber", "type", "status"]
+    },
+    "Hospitalization": {
+      "title": "Hospitalisation",
+      "description": "Suivi des entrées et sorties de patients.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "admissionDate": { "type": "string", "format": "date-time" },
+        "dischargeDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["Admis", "Sorti"] },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "roomId", "admissionDate", "status"]
+    },
+    "Staff": {
+      "title": "Personnel",
+      "description": "Membres du personnel de l'établissement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "matricule": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "role": { "type": "string", "enum": ["Médecin", "Infirmier", "Technicien", "Administratif", "Autre"] },
+        "specialty": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "status": { "type": "string", "enum": ["Actif", "En congé", "Inactif"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["firstName", "lastName", "role", "status"]
+    },
+    "Settings": {
+      "title": "Paramètres",
+      "description": "Configuration globale du système.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "establishmentName": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "currency": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "googleWorkspaceActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "InventoryItem": {
+      "title": "Article d'Inventaire",
+      "description": "Matériel ou consommable hospitalier.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "quantity": { "type": "number" },
+        "minLevel": { "type": "number" },
+        "unit": { "type": "string" },
+        "location": { "type": "string" },
+        "lastRestocked": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "quantity", "minLevel"]
+    },
+    "FinancialTransaction": {
+      "title": "Transaction Financière",
+      "description": "Enregistrement d'un mouvement d'argent (entrée/sortie).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["Revenu", "Dépense"] },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "description": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "amount", "date", "category"]
+    },
+    "LeaveRequest": {
+      "title": "Demande de Congé",
+      "description": "Demande d'absence d'un membre du personnel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "type": { "type": "string", "enum": ["Payé", "Maladie", "Maternité", "Sans solde"] },
+        "status": { "type": "string", "enum": ["En attente", "Approuvé", "Rejeté"] },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffId", "startDate", "endDate", "type", "status"]
+    },
+    "Payslip": {
+      "title": "Bulletin de Paie",
+      "description": "Rémunération mensuelle d'un membre du personnel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "period": { "type": "string" },
+        "baseSalary": { "type": "number" },
+        "bonuses": { "type": "number" },
+        "deductions": { "type": "number" },
+        "netPay": { "type": "number" },
+        "status": { "type": "string", "enum": ["Brouillon", "Validé", "Payé"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffId", "period", "baseSalary", "netPay", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Système de bulles de notification pour les alertes en temps réel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "success", "warning", "danger"] },
+        "read": { "type": "boolean" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "read"]
+    },
+    "AuditLog": {
+      "title": "Journal d'Audit",
+      "description": "Trace de toutes les actions critiques effectuées par les utilisateurs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "action": { "type": "string" },
+        "module": { "type": "string" },
+        "details": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "resourceId": { "type": "string" }
+      },
+      "required": ["action", "module", "userId"]
+    },
+    "UserRole": {
+      "title": "Rôle Utilisateur",
+      "description": "Définit les permissions CRUD par module pour un utilisateur et son état d'approbation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["Admin", "Médecin", "Infirmier", "Réceptionniste", "Laborantin", "Pharmacien"] },
+        "approved": { "type": "boolean" },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "patients": { "type": "string" },
+            "appointments": { "type": "string" },
+            "hospitalization": { "type": "string" },
+            "pharmacy": { "type": "string" },
+            "laboratory": { "type": "string" },
+            "staff": { "type": "string" },
+            "billing": { "type": "string" },
+            "finance": { "type": "string" },
+            "audit": { "type": "string" }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "approved", "permissions"]
+    },
+    "User": {
+      "title": "Utilisateur",
+      "description": "Profil utilisateur persistant.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ChatMessage": {
+      "title": "Message de Chat",
+      "description": "Message interne entre membres du personnel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "content": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileType": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["senderId", "receiverId", "content", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/chat_messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Messages de la messagerie interne"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Profils des utilisateurs"
+    },
+    "/patients/{patientId}": {
+      "schema": "Patient",
+      "description": "Collection des patients"
+    },
+    "/inventory/{itemId}": {
+      "schema": "InventoryItem",
+      "description": "Inventaire hospitalier"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Collection des rendez-vous"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": "Invoice",
+      "description": "Collection des factures"
+    },
+    "/medications/{medicationId}": {
+      "schema": "Medication",
+      "description": "Inventaire des médicaments"
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": "Prescription",
+      "description": "Ordonnances délivrées"
+    },
+    "/lab_analyses/{analysisId}": {
+      "schema": "LabAnalysis",
+      "description": "Analyses et résultats de laboratoire"
+    },
+    "/rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Liste des chambres disponibles"
+    },
+    "/hospitalizations/{hospitalizationId}": {
+      "schema": "Hospitalization",
+      "description": "Suivi des hospitalisations"
+    },
+    "/staff/{staffId}": {
+      "schema": "Staff",
+      "description": "Liste du personnel"
+    },
+    "/settings/{settingId}": {
+      "schema": "Settings",
+      "description": "Paramètres système"
+    },
+    "/financial_transactions/{transactionId}": {
+      "schema": "FinancialTransaction",
+      "description": "Mouvements financiers"
+    },
+    "/leave_requests/{requestId}": {
+      "schema": "LeaveRequest",
+      "description": "Gestion des congés"
+    },
+    "/payslips/{payslipId}": {
+      "schema": "Payslip",
+      "description": "Gestion des paies"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Alertes et notifications système"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Journaux d'audit de sécurité"
+    },
+    "/user_roles/{userId}": {
+      "schema": "UserRole",
+      "description": "Permissions détaillées par utilisateur"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Hôpital Santé Connect",
+  "description": "Système de gestion hospitalière complet : rendez-vous, dossiers patients et facturation.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": []
+}

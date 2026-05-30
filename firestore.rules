@@ -1,0 +1,367 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+             'email' in request.auth.token &&
+             (request.auth.token.email.lower() == 'anges.gildas@clinique.com' ||
+              request.auth.token.email == 'anges.gildas@clinique.com');
+    }
+
+    function hasPerm(module, action) {
+      return isAdmin() || (
+        isSignedIn() && 
+        exists(/databases/$(database)/documents/user_roles/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/user_roles/$(request.auth.uid)).data.approved == true &&
+        module in get(/databases/$(database)/documents/user_roles/$(request.auth.uid)).data.permissions &&
+        get(/databases/$(database)/documents/user_roles/$(request.auth.uid)).data.permissions[module].size() > 0
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidPatient(data) {
+      return data.firstName is string && data.firstName.size() > 0 && data.firstName.size() <= 100
+          && data.lastName is string && data.lastName.size() > 0 && data.lastName.size() <= 100
+          && data.birthDate is string // Simplified format check
+          && (data.gender == 'M' || data.gender == 'F' || data.gender == 'Autre');
+    }
+
+    function isValidAppointment(data) {
+      return data.patientId is string && isValidId(data.patientId)
+          && data.date is string
+          && data.time is string
+          && (data.status == 'Planifié' || data.status == 'Terminé' || data.status == 'Annulé');
+    }
+
+    function isValidInvoice(data) {
+      return data.patientId is string && isValidId(data.patientId)
+          && data.amount is number && data.amount >= 0
+          && (data.status == 'Payé' || data.status == 'En attente' || data.status == 'En retard');
+    }
+
+    function isValidMedication(data) {
+      return data.name is string && data.name.size() > 0
+          && data.stock is number && data.stock >= 0
+          && data.minStock is number && data.minStock >= 0
+          && data.price is number && data.price >= 0
+          && (!('expiryDate' in data) || data.expiryDate is string);
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 200
+          && data.message is string && data.message.size() > 0 && data.message.size() <= 1000
+          && (data.type == 'info' || data.type == 'warning' || data.type == 'error' || data.type == 'success' || data.type == 'danger')
+          && data.userId is string && isValidId(data.userId)
+          && data.read is bool;
+    }
+
+    function isValidPrescription(data) {
+      return data.patientId is string && isValidId(data.patientId)
+          && data.date is string
+          && data.items is list
+          && (data.status == 'Active' || data.status == 'Délivrée' || data.status == 'Annulée');
+    }
+
+    function isValidLabAnalysis(data) {
+      return data.patientId is string && isValidId(data.patientId)
+          && data.testType is string && data.testType.size() > 0
+          && (data.status == 'À faire' || data.status == 'En cours' || data.status == 'Terminé' || data.status == 'Annulé');
+    }
+
+    function isValidRoom(data) {
+      return data.roomNumber is string && data.roomNumber.size() > 0
+          && (data.type == 'Standard' || data.type == 'Double' || data.type == 'Soins Intensifs')
+          && (data.status == 'Disponible' || data.status == 'Occupée' || data.status == 'Maintenance');
+    }
+
+    function isValidHospitalization(data) {
+      return data.patientId is string && isValidId(data.patientId)
+          && data.roomId is string && isValidId(data.roomId)
+          && (data.status == 'Admis' || data.status == 'Sorti');
+    }
+
+    function isValidStaff(data) {
+      return data.firstName is string && data.firstName.size() > 0
+          && data.lastName is string && data.lastName.size() > 0
+          && (data.role == 'Médecin' || data.role == 'Infirmier' || data.role == 'Technicien' || data.role == 'Administratif' || data.role == 'Autre')
+          && (data.status == 'Actif' || data.status == 'En congé' || data.status == 'Inactif');
+    }
+
+    function isValidFinancialTransaction(data) {
+      return (data.type == 'Revenu' || data.type == 'Dépense')
+          && data.amount is number && data.amount > 0
+          && data.date is string
+          && data.category is string && data.category.size() > 0;
+    }
+
+    function isValidLeaveRequest(data) {
+      return data.staffId is string && isValidId(data.staffId)
+          && data.startDate is string
+          && data.endDate is string
+          && (data.type == 'Payé' || data.type == 'Maladie' || data.type == 'Maternité' || data.type == 'Sans solde')
+          && (data.status == 'En attente' || data.status == 'Approuvé' || data.status == 'Rejeté');
+    }
+
+    function isValidPayslip(data) {
+      return data.staffId is string && isValidId(data.staffId)
+          && data.period is string
+          && data.baseSalary is number && data.baseSalary >= 0
+          && data.netPay is number && data.netPay >= 0
+          && (data.status == 'Brouillon' || data.status == 'Validé' || data.status == 'Payé');
+    }
+
+    function isValidInventoryItem(data) {
+      return data.name is string && data.name.size() > 0
+          && data.quantity is number
+          && data.minLevel is number;
+    }
+
+    function isValidAuditLog(data) {
+      return data.action is string && data.module is string
+          && data.userId is string && data.userId.size() > 0;
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderId is string && isValidId(data.senderId)
+          && data.receiverId is string && (isValidId(data.receiverId) || data.receiverId == 'ALL')
+          && (
+            (data.content is string && data.content.size() > 0 && data.content.size() <= 2000) ||
+            (data.fileUrl is string && data.fileUrl.size() > 0)
+          );
+    }
+
+    // --- Collections ---
+
+    match /inventory/{itemId} {
+      allow get, list: if hasPerm('inventory', 'r');
+      allow create: if hasPerm('inventory', 'c') && isValidInventoryItem(incoming()) && incoming().createdAt == request.time;
+      allow update: if hasPerm('inventory', 'u') && isValidInventoryItem(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if hasPerm('audit', 'r');
+      allow list: if hasPerm('audit', 'r');
+      allow create: if isSignedIn() && isValidAuditLog(incoming()) && (incoming().createdAt == request.time || incoming().timestamp == request.time);
+      allow update, delete: if false; // Audit logs are immutable
+    }
+
+    match /chat_messages/{messageId} {
+      allow list, get: if isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid || resource.data.receiverId == 'ALL');
+      allow create: if isSignedIn() && incoming().senderId == request.auth.uid && isValidChatMessage(incoming()) && incoming().timestamp == request.time;
+      allow update: if isSignedIn() && (resource.data.receiverId == request.auth.uid) && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isAdmin();
+    }
+
+    match /user_roles/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && (isAdmin() || (
+                    request.auth.uid == userId && 
+                    incoming().approved == false && 
+                    'role' in incoming() && 
+                    incoming().role == 'Médecin'
+                  ));
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidNotification(incoming()) && (incoming().userId == request.auth.uid || isAdmin()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin()) && (incoming().diff(existing()).affectedKeys().hasOnly(['read']));
+      allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /financial_transactions/{transactionId} {
+      allow get, list: if hasPerm('finance', 'r');
+      allow create: if hasPerm('finance', 'c') && isValidId(transactionId) && isValidFinancialTransaction(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidFinancialTransaction(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /leave_requests/{requestId} {
+      allow get, list: if hasPerm('staff', 'r');
+      allow create: if hasPerm('staff', 'c') && isValidId(requestId) && isValidLeaveRequest(incoming()) && incoming().createdAt == request.time;
+      allow update: if hasPerm('staff', 'u') && isValidLeaveRequest(incoming())
+                    && (incoming().diff(existing()).affectedKeys().hasAny(['status', 'reason']));
+      allow delete: if hasPerm('staff', 'd');
+    }
+
+    match /payslips/{payslipId} {
+      allow get, list: if hasPerm('staff', 'r');
+      allow create: if hasPerm('staff', 'c') && isValidId(payslipId) && isValidPayslip(incoming()) && incoming().createdAt == request.time;
+      allow update: if hasPerm('staff', 'u') && isValidPayslip(incoming())
+                    && (incoming().diff(existing()).affectedKeys().hasAny(['status', 'netPay', 'bonuses', 'deductions']));
+      allow delete: if hasPerm('staff', 'd');
+    }
+
+    match /staff/{staffId} {
+      allow get, list: if hasPerm('staff', 'r');
+      allow create: if hasPerm('staff', 'c') && isValidId(staffId) && isValidStaff(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+                    && isValidStaff(incoming())
+                    && incoming().createdAt == existing().createdAt
+                    && (
+                      // Action: Full Edit
+                      incoming().diff(existing()).affectedKeys().hasAny(['firstName', 'lastName', 'role', 'specialty', 'phone', 'email', 'status', 'photo'])
+                    );
+      allow delete: if isAdmin();
+    }
+
+    match /rooms/{roomId} {
+      allow get, list: if isSignedIn();
+      allow create: if hasPerm('hospitalization', 'c') && isValidId(roomId) && isValidRoom(incoming());
+      allow update: if hasPerm('hospitalization', 'u') && (
+        // Action: Change Status
+        (incoming().status != existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+        // Action: Full Edit
+        isValidRoom(incoming())
+      );
+      allow delete: if hasPerm('hospitalization', 'd');
+    }
+
+    match /hospitalizations/{hospitalizationId} {
+      allow get, list: if hasPerm('hospitalization', 'r');
+      allow create: if hasPerm('hospitalization', 'c') && isValidId(hospitalizationId) && isValidHospitalization(incoming()) && incoming().createdAt == request.time
+                    && exists(/databases/$(database)/documents/patients/$(incoming().patientId))
+                    && exists(/databases/$(database)/documents/rooms/$(incoming().roomId));
+      allow update: if hasPerm('hospitalization', 'u') 
+                    && isValidHospitalization(incoming())
+                    && incoming().createdAt == existing().createdAt
+                    && (
+                      // Action: Discharge
+                      (incoming().status == 'Sorti' && incoming().diff(existing()).affectedKeys().hasAll(['status', 'dischargeDate'])) ||
+                      // Action: Admin correction
+                      incoming().diff(existing()).affectedKeys().hasAny(['reason', 'roomId', 'roomNumber'])
+                    );
+      allow delete: if hasPerm('hospitalization', 'd');
+    }
+
+    match /lab_analyses/{analysisId} {
+      allow get, list: if hasPerm('laboratory', 'r');
+      allow create: if hasPerm('laboratory', 'c') && isValidLabAnalysis(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() || (
+        hasPerm('laboratory', 'u') && 
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'result', 'notes', 'updatedAt'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /medications/{medicationId} {
+      allow get, list: if hasPerm('pharmacy', 'r');
+      allow create: if hasPerm('pharmacy', 'c') && isValidId(medicationId) && isValidMedication(incoming()) && incoming().createdAt == request.time;
+      allow update: if hasPerm('pharmacy', 'u') 
+                    && isValidMedication(incoming())
+                    && (
+                      // Action: Update Stock
+                      incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) ||
+                      // Action: Edit Med info
+                      incoming().diff(existing()).affectedKeys().hasAny(['name', 'description', 'minStock', 'price', 'unit', 'category', 'updatedAt'])
+                    );
+      allow delete: if hasPerm('pharmacy', 'd');
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow get, list: if hasPerm('pharmacy', 'r');
+      allow create: if hasPerm('pharmacy', 'c') && isValidId(prescriptionId) && isValidPrescription(incoming()) && incoming().createdAt == request.time
+                    && exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if hasPerm('pharmacy', 'u')
+                    && isValidPrescription(incoming())
+                    && incoming().createdAt == existing().createdAt
+                    && (
+                      // Action: Change Status
+                      (incoming().status != existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+                    );
+      allow delete: if hasPerm('pharmacy', 'd');
+    }
+
+    match /patients/{patientId} {
+      allow get, list: if hasPerm('patients', 'r');
+      allow create: if hasPerm('patients', 'c') && isValidId(patientId) && isValidPatient(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() || (
+                    hasPerm('patients', 'u') 
+                    && isValidPatient(incoming())
+                    && incoming().createdAt == existing().createdAt
+                    && (
+                      // Allow updating basic info
+                      incoming().diff(existing()).affectedKeys().hasAny(['firstName', 'lastName', 'phone', 'email', 'address', 'bloodType', 'allergies', 'medicalHistory'])
+                    ));
+      allow delete: if isAdmin();
+    }
+
+    match /appointments/{appointmentId} {
+      allow get, list: if hasPerm('appointments', 'r');
+      allow create: if hasPerm('appointments', 'c') && isValidId(appointmentId) && isValidAppointment(incoming()) && incoming().createdAt == request.time
+                    && exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if isAdmin() || (
+                    hasPerm('appointments', 'u')
+                    && isValidAppointment(incoming())
+                    && incoming().createdAt == existing().createdAt
+                    && (
+                      // Action: Change Status
+                      (incoming().status != existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+                      // Action: Reschedule
+                      (incoming().diff(existing()).affectedKeys().hasAny(['date', 'time', 'reason', 'notes']))
+                    ));
+      allow delete: if isAdmin();
+    }
+
+    match /invoices/{invoiceId} {
+      allow get, list: if hasPerm('billing', 'r');
+      allow create: if hasPerm('billing', 'c') && isValidId(invoiceId) && isValidInvoice(incoming()) && incoming().createdAt == request.time
+                    && exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if isAdmin() || (
+                    hasPerm('billing', 'u')
+                    && isValidInvoice(incoming())
+                    && incoming().createdAt == existing().createdAt
+                    && (
+                      // Action: Pay
+                      (existing().status != 'Payé' && incoming().status == 'Payé' && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+                    ));
+      allow delete: if isAdmin();
+    }
+
+    match /settings/global {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}
